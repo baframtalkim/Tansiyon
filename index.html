@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b2545">
+<title>Tansiyon Takip</title>
+<style>
+:root{--bg:#eef3fa;--card:#fff;--tx:#14202e;--mu:#6a7889;--bd:#e1e8f1;--ac:#1d5fb8;--sh:0 6px 24px rgba(20,50,90,.08)}
+@media(prefers-color-scheme:dark){:root{--bg:#0c131b;--card:#16202b;--tx:#e9eff6;--mu:#8fa0b3;--bd:#26323f;--ac:#5b9bf0;--sh:0 6px 24px rgba(0,0,0,.4)}}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--tx);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#app{max-width:820px;margin:0 auto;padding:14px}
+.hero{background:linear-gradient(135deg,#0b2545,#1d5fb8);color:#fff;border-radius:22px;padding:20px;box-shadow:var(--sh);margin-bottom:14px}
+.hero small{opacity:.75;letter-spacing:.08em;font-size:12px}
+.big{font-size:56px;font-weight:700;line-height:1.05;margin:6px 0}
+.big span{font-size:18px;font-weight:400;opacity:.8;margin-left:6px}
+.pill{display:inline-block;padding:4px 12px;border-radius:99px;font-size:13px;font-weight:600;color:#fff}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:var(--sh)}
+h2{font-size:16px;margin:0 0 12px}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+@media(min-width:640px){.tiles{grid-template-columns:repeat(4,1fr)}}
+.tile{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:12px;box-shadow:var(--sh)}
+.tile small{color:var(--mu);font-size:11px;letter-spacing:.05em}
+.tile b{display:block;font-size:24px;margin-top:2px}
+.tile i{font-style:normal;color:var(--mu);font-size:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>label{flex:1;min-width:95px;font-size:12px;color:var(--mu)}
+input[type=number],input[type=text],input[type=date],input[type=datetime-local]{width:100%;font-size:20px;padding:11px;border:1px solid var(--bd);border-radius:12px;background:var(--bg);color:var(--tx);margin-top:4px;font-family:inherit}
+input[type=text],input[type=date],input[type=datetime-local]{font-size:15px}
+button{font:600 14px inherit;font-family:inherit;padding:11px 16px;border:0;border-radius:12px;background:linear-gradient(135deg,#1d5fb8,#2f7be0);color:#fff;cursor:pointer;box-shadow:0 3px 10px rgba(29,95,184,.3)}
+button.g{background:var(--bg);color:var(--tx);border:1px solid var(--bd);box-shadow:none}
+button.d{background:#d33;box-shadow:none}
+button.s{padding:7px 10px;font-size:13px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+.grid button{padding:14px 8px}
+.grid .full{grid-column:1/-1;background:linear-gradient(135deg,#0b2545,#1d5fb8);font-size:16px;padding:16px}
+.mu{color:var(--mu);font-size:13px}
+canvas{width:100%;height:auto;display:block;border-radius:12px}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{color:var(--mu);font-size:11px;letter-spacing:.05em;text-align:left;padding:6px 4px}
+td{padding:9px 4px;border-top:1px solid var(--bd);vertical-align:middle}
+td.n{font-weight:700;font-size:16px}
+input[type=checkbox]{width:20px;height:20px}
+#editBar{display:none;color:#d33;font-size:14px;margin-bottom:8px;font-weight:600}
+</style>
+</head>
+<body>
+<div id="app">
+
+<div class="hero" id="hero"></div>
+<div class="tiles" id="tiles"></div>
+
+<div class="card">
+ <h2>➕ Yeni ölçüm</h2>
+ <div id="editBar">✏️ Kayıt düzenleniyor</div>
+ <div class="row">
+  <label>Büyük (sistolik)<input id="sys" type="number" inputmode="numeric" placeholder="120"></label>
+  <label>Küçük (diyastolik)<input id="dia" type="number" inputmode="numeric" placeholder="80"></label>
+  <label>Nabız<input id="pul" type="number" inputmode="numeric" placeholder="70"></label>
+ </div>
+ <div class="row" id="dtRow" style="display:none;margin-top:10px"><label>Tarih ve saat<input id="dt" type="datetime-local"></label></div>
+ <div class="row" style="margin-top:10px"><label>Not (isteğe bağlı)<input id="note" type="text" placeholder="Sabah, ilaçtan sonra..."></label></div>
+ <div class="btns"><button id="saveBtn">Kaydet</button><button id="cancelBtn" class="g" style="display:none">Vazgeç</button></div>
+ <div class="mu" style="margin-top:8px">Tarih ve saat kayıt anında otomatik alınır.</div>
+</div>
+
+<div class="card">
+ <h2>📈 Grafik</h2>
+ <canvas id="cv" width="900" height="440"></canvas>
+</div>
+
+<div class="card">
+ <h2>📤 Raporla ve dışa aktar</h2>
+ <div class="row">
+  <label>Başlangıç<input id="from" type="date"></label>
+  <label>Bitiş<input id="to" type="date"></label>
+  <label>Rapor için ad soyad<input id="pname" type="text" placeholder="İsteğe bağlı"></label>
+ </div>
+ <div class="btns" style="margin-top:8px"><button class="g s" id="clearF">Filtreyi temizle</button></div>
+ <div class="mu" id="exInfo" style="margin-top:10px"></div>
+ <div class="grid">
+  <button class="full" id="bPdf">📄 PDF Rapor indir</button>
+  <button class="g" id="bXls">📊 Excel (.xls)</button>
+  <button class="g" id="bCsv">🧾 CSV</button>
+  <button class="g" id="bPng">🖼 Grafik (PNG)</button>
+  <button class="g" id="bTxt">📝 Metin (.txt)</button>
+  <button class="g" id="bJson">💾 Tam yedek (tüm kayıtlar)</button>
+  <button class="g" id="bRs">📂 Yedeği geri yükle</button>
+ </div>
+ <input type="file" id="rsFile" accept=".json,application/json" style="display:none">
+ <div class="mu" style="margin-top:10px">Listeden kayıt seçersen yalnızca seçilenler, seçmezsen tarih aralığındaki kayıtlar aktarılır.</div>
+</div>
+
+<div class="card">
+ <h2>🗂 Kayıtlar <span class="mu" id="cnt"></span></h2>
+ <div class="wrap"><table>
+  <thead><tr><th><input type="checkbox" id="all"></th><th>Tarih</th><th>B/K</th><th>Nabız</th><th></th></tr></thead>
+  <tbody id="tb"></tbody>
+ </table></div>
+</div>
+<div class="mu" style="text-align:center;padding:6px 0 18px">Bu uygulama bilgi amaçlıdır, tıbbi tanı yerine geçmez.<br>Değerlendirme için doktorunuza danışın.</div>
+</div>
+
+<script>
+const K='tansiyon_kayitlari_v1',$=id=>document.getElementById(id);
+const F='-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
+const CATS=[['Düşük','#1e88e5'],['Optimal','#2e9e5b'],['Normal','#7cb342'],['Yüksek normal','#f2a900'],['Evre 1','#ef6c00'],['Evre 2','#d84315'],['Evre 3','#b71c1c']];
+const cn=(s,d)=>s<90||d<60?'Düşük':s>=180||d>=110?'Evre 3':s>=160||d>=100?'Evre 2':s>=140||d>=90?'Evre 1':s>=130||d>=85?'Yüksek normal':s>=120||d>=80?'Normal':'Optimal';
+const cc=n=>CATS.find(c=>c[0]===n)[1];
+let recs=[],editId=null,sel=new Set();
+try{recs=JSON.parse(localStorage.getItem(K))||[]}catch(e){}
+try{$('pname').value=localStorage.getItem('tansiyon_ad')||''}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(recs))}catch(e){alert('Kayıt cihaza yazılamadı. Yedek almayı unutmayın.')}};
+const pad=n=>String(n).padStart(2,'0');
+const dstr=t=>{const d=new Date(t);return pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear()};
+const tstr=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const fmt=t=>dstr(t)+' '+tstr(t);
+const toLocal=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pill=n=>`<span class="pill" style="background:${cc(n)}">${n}</span>`;
+
+function filtered(){
+ let a=recs.slice().sort((x,y)=>x.ts-y.ts);
+ if($('from').value)a=a.filter(r=>r.ts>=new Date($('from').value+'T00:00:00').getTime());
+ if($('to').value)a=a.filter(r=>r.ts<=new Date($('to').value+'T23:59:59').getTime());
+ return a;
+}
+function getData(){
+ if(sel.size)return recs.filter(r=>sel.has(r.id)).sort((x,y)=>x.ts-y.ts);
+ return filtered();
+}
+const avg=(a,k)=>a.length?Math.round(a.reduce((s,r)=>s+r[k],0)/a.length):0;
+const mxr=a=>a.reduce((m,r)=>r.sys>m.sys?r:m,a[0]);
+const mnr=a=>a.reduce((m,r)=>r.sys<m.sys?r:m,a[0]);
+
+function render(){
+ const a=filtered(),last=recs.slice().sort((x,y)=>y.ts-x.ts)[0];
+ $('hero').innerHTML=last?`<small>SON ÖLÇÜM · ${fmt(last.ts)}</small><div class="big">${last.sys}/${last.dia}<span>mmHg</span></div><div style="margin-bottom:10px">♥ Nabız ${last.pul} atım/dk</div>${pill(cn(last.sys,last.dia))}`:`<small>TANSİYON TAKİP</small><div class="big" style="font-size:30px">İlk ölçümünü ekle</div><div>Büyük, küçük tansiyon ve nabzı girip kaydet.</div>`;
+ $('tiles').innerHTML=a.length?[
+  ['ORTALAMA',avg(a,'sys')+'/'+avg(a,'dia'),'mmHg'],['ORTALAMA NABIZ',avg(a,'pul'),'atım/dk'],
+  ['EN YÜKSEK',mxr(a).sys+'/'+mxr(a).dia,dstr(mxr(a).ts)],['EN DÜŞÜK',mnr(a).sys+'/'+mnr(a).dia,dstr(mnr(a).ts)]
+ ].map(t=>`<div class="tile"><small>${t[0]}</small><b>${t[1]}</b><i>${t[2]}</i></div>`).join(''):'';
+ $('cnt').textContent='('+a.length+')';
+ $('tb').innerHTML=a.slice().reverse().map(r=>`<tr><td><input type="checkbox" data-id="${r.id}" ${sel.has(r.id)?'checked':''}></td><td>${fmt(r.ts)}${r.note?'<br><span class="mu">'+esc(r.note)+'</span>':''}</td><td class="n">${r.sys}/${r.dia}<br>${pill(cn(r.sys,r.dia))}</td><td>${r.pul}</td><td style="white-space:nowrap"><button class="g s" onclick="edit('${r.id}')">✏️</button> <button class="d s" onclick="del('${r.id}')">🗑</button></td></tr>`).join('')||'<tr><td colspan="5" class="mu">Kayıt yok</td></tr>';
+ document.querySelectorAll('#tb input[type=checkbox]').forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.id):sel.delete(c.dataset.id);info()});
+ $('all').checked=false;info();
+ const dark=matchMedia('(prefers-color-scheme:dark)').matches;
+ drawChart($('cv').getContext('2d'),0,0,900,440,a,dark?{bg:'#16202b',fg:'#e9eff6',gr:'#26323f'}:{bg:'#f6f8fb',fg:'#14202e',gr:'#dde5ef'},20);
+}
+function info(){const n=getData().length;$('exInfo').textContent='Dışa aktarılacak: '+n+' kayıt ('+(sel.size?'seçilenler':'tarih aralığı')+')'}
+$('all').onchange=e=>{filtered().forEach(r=>e.target.checked?sel.add(r.id):sel.delete(r.id));render();$('all').checked=e.target.checked}
+$('pname').oninput=()=>{try{localStorage.setItem('tansiyon_ad',$('pname').value)}catch(e){}};
+$('from').onchange=$('to').onchange=()=>{sel.clear();render()};
+$('clearF').onclick=()=>{$('from').value=$('to').value='';sel.clear();render()};
+
+function reset(){editId=null;['sys','dia','pul','note','dt'].forEach(i=>$(i).value='');$('dtRow').style.display='none';$('editBar').style.display='none';$('cancelBtn').style.display='none';$('saveBtn').textContent='Kaydet'}
+$('saveBtn').onclick=()=>{
+ const s=+$('sys').value,d=+$('dia').value,p=+$('pul').value;
+ if(!s||!d||!p){alert('Büyük, küçük tansiyon ve nabzı girin.');return}
+ if(d>=s&&!confirm('Küçük tansiyon büyükten düşük olmalı. Yine de kaydedilsin mi?'))return;
+ if(editId){const r=recs.find(x=>x.id===editId);r.sys=s;r.dia=d;r.pul=p;r.note=$('note').value.trim();if($('dt').value)r.ts=new Date($('dt').value).getTime()}
+ else recs.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),sys:s,dia:d,pul:p,note:$('note').value.trim()});
+ save();reset();render();
+};
+$('cancelBtn').onclick=reset;
+window.edit=id=>{const r=recs.find(x=>x.id===id);if(!r)return;editId=id;$('sys').value=r.sys;$('dia').value=r.dia;$('pul').value=r.pul;$('note').value=r.note||'';$('dt').value=toLocal(r.ts);$('dtRow').style.display='flex';$('editBar').style.display='block';$('cancelBtn').style.display='inline-block';$('saveBtn').textContent='Güncelle';window.scrollTo({top:0,behavior:'smooth'})};
+window.del=id=>{if(confirm('Bu kayıt silinsin mi?')){recs=recs.filter(x=>x.id!==id);sel.delete(id);if(editId===id)reset();save();render()}};
+
+/* Grafik */
+function drawChart(x,ox,oy,W,H,a,th,fs){
+ x.save();x.translate(ox,oy);
+ if(th.bg){x.fillStyle=th.bg;x.fillRect(0,0,W,H)}
+ const L=fs*2.6,R=fs,T=fs*2.4,B=fs*2.4;x.font=fs+'px '+F;
+ if(!a.length){x.fillStyle=th.fg;x.textAlign='left';x.fillText('Grafik için kayıt yok',L,H/2);x.restore();return}
+ const all=a.flatMap(r=>[r.sys,r.dia,r.pul]);
+ const mn=Math.floor((Math.min(...all)-10)/10)*10,mx=Math.ceil((Math.max(...all)+10)/10)*10;
+ const t0=a[0].ts,t1=a[a.length-1].ts;
+ const px=i=>a.length===1?L+(W-L-R)/2:L+(W-L-R)*(a[i].ts-t0)/((t1-t0)||1);
+ const py=v=>T+(H-T-B)*(1-(v-mn)/(mx-mn));
+ x.strokeStyle=th.gr;x.fillStyle=th.fg;x.lineWidth=1;x.textAlign='right';
+ for(let k=0;k<=5;k++){const v=mn+(mx-mn)*k/5,y=py(v);x.beginPath();x.moveTo(L,y);x.lineTo(W-R,y);x.stroke();x.fillText(Math.round(v),L-8,y+fs/3)}
+ x.textAlign='center';const n=Math.min(a.length,5);
+ for(let k=0;k<n;k++){const i=n===1?0:Math.round((a.length-1)*k/(n-1)),d=new Date(a[i].ts);x.fillText(pad(d.getDate())+'.'+pad(d.getMonth()+1),px(i),H-B+fs*1.5)}
+ [['sys','#e53935','Büyük'],['dia','#1e88e5','Küçük'],['pul','#2e9e5b','Nabız']].forEach(([k,col,nm],j)=>{
+  x.strokeStyle=col;x.fillStyle=col;x.lineWidth=fs/6;x.lineJoin='round';x.beginPath();
+  a.forEach((r,i)=>i?x.lineTo(px(i),py(r[k])):x.moveTo(px(i),py(r[k])));x.stroke();
+  a.forEach((r,i)=>{x.beginPath();x.arc(px(i),py(r[k]),a.length>40?fs/10:fs/4,0,7);x.fill()});
+  const lx=L+j*fs*7;x.fillRect(lx,fs*.7,fs,fs/4);x.fillStyle=th.fg;x.textAlign='left';x.fillText(nm,lx+fs*1.3,fs*1.2);
+ });
+ x.restore();
+}
+
+/* İndirme yardımcısı */
+function dl(blob,name){const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),4000)}
+const stamp=()=>{const d=new Date();return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())};
+function need(){const a=getData();if(!a.length)alert('Aktarılacak kayıt yok.');return a}
+
+/* PDF raporu */
+const PW=1240,PH=1754,NAVY='#0b2545';
+function rr(x,X,Y,w,h,r,f){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();x.fillStyle=f;x.fill()}
+function txt(x,t,X,Y,font,col,al){x.font=font;x.fillStyle=col;x.textAlign=al||'left';x.fillText(t,X,Y)}
+function newPage(){const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,PW,PH);return[c,x]}
+function footer(x,p,tp){x.fillStyle='#dde5ef';x.fillRect(80,1672,PW-160,2);txt(x,'Bu rapor bilgi amaçlıdır, tıbbi tanı yerine geçmez. Değerlendirme için doktorunuza danışın.',80,1710,'20px '+F,'#7a8798');txt(x,'Sayfa '+p+' / '+tp,PW-80,1710,'20px '+F,'#7a8798','right')}
+function buildReport(a){
+ const ROWS=32,tp=1+Math.ceil(a.length/ROWS),pages=[],nm=$('pname').value.trim();
+ let [c,x]=newPage();
+ const g=x.createLinearGradient(0,0,PW,340);g.addColorStop(0,NAVY);g.addColorStop(1,'#1d5fb8');x.fillStyle=g;x.fillRect(0,0,PW,340);
+ x.fillStyle='rgba(255,255,255,.08)';x.beginPath();x.arc(PW-120,60,260,0,7);x.fill();
+ txt(x,'♥  TANSİYON TAKİP RAPORU',80,140,'bold 54px '+F,'#fff');
+ txt(x,dstr(a[0].ts)+' – '+dstr(a[a.length-1].ts)+'   ·   '+a.length+' ölçüm',80,205,'30px '+F,'#c5d9f5');
+ txt(x,(nm?nm+'   ·   ':'')+'Oluşturulma: '+fmt(Date.now()),80,258,'25px '+F,'#9fbce3');
+ const as=avg(a,'sys'),ad=avg(a,'dia'),M=mxr(a),N=mnr(a),acl=cn(as,ad);
+ const cards=[['ORTALAMA',as+'/'+ad,acl,cc(acl)],['ORTALAMA NABIZ',avg(a,'pul'),'atım / dakika','#6a7889'],['EN YÜKSEK',M.sys+'/'+M.dia,dstr(M.ts),'#6a7889'],['EN DÜŞÜK',N.sys+'/'+N.dia,dstr(N.ts),'#6a7889']];
+ cards.forEach((k,i)=>{const X=80+i*(262+24);rr(x,X,380,262,170,18,'#f3f6fb');rr(x,X,380,8,170,4,i?'#1d5fb8':k[3]);
+  txt(x,k[0],X+28,424,'bold 19px '+F,'#6a7889');txt(x,String(k[1]),X+28,490,'bold 52px '+F,NAVY);txt(x,k[2],X+28,528,'bold 21px '+F,k[3])});
+ txt(x,'Tansiyon ve nabız grafiği',80,618,'bold 32px '+F,NAVY);
+ rr(x,80,640,1080,500,20,'#f6f8fb');
+ drawChart(x,100,650,1040,480,a,{bg:null,fg:'#14202e',gr:'#dde5ef'},22);
+ txt(x,'Tansiyon sınıflandırma dağılımı',80,1210,'bold 32px '+F,NAVY);
+ const cnt={};a.forEach(r=>{const n=cn(r.sys,r.dia);cnt[n]=(cnt[n]||0)+1});
+ const mc=Math.max(...Object.values(cnt));
+ CATS.forEach((k,i)=>{const y=1260+i*52,v=cnt[k[0]]||0;
+  txt(x,k[0],80,y+30,'24px '+F,'#14202e');rr(x,300,y+6,760,30,15,'#edf1f7');
+  if(v)rr(x,300,y+6,Math.max(30,760*v/mc),30,15,k[1]);
+  txt(x,v+' (%'+Math.round(100*v/a.length)+')',1160,y+30,'bold 22px '+F,'#14202e','right')});
+ footer(x,1,tp);pages.push(c);
+ for(let p=0;p<tp-1;p++){
+  [c,x]=newPage();x.fillStyle=NAVY;x.fillRect(0,0,PW,110);
+  txt(x,'Ölçüm kayıtları',80,70,'bold 36px '+F,'#fff');txt(x,nm,PW-80,70,'24px '+F,'#9fbce3','right');
+  rr(x,80,140,1080,50,12,'#e6edf7');
+  const cx=[100,150,340,470,610,740,880,1010];
+  ['No','Tarih','Saat','Büyük','Küçük','Nabız','Durum','Not'].forEach((h,i)=>txt(x,h,cx[i],173,'bold 21px '+F,'#4a5a6e'));
+  a.slice(p*ROWS,(p+1)*ROWS).forEach((r,j)=>{
+   const y=200+j*44,n=cn(r.sys,r.dia);
+   if(j%2)rr(x,80,y,1080,44,8,'#f6f8fb');
+   const f='23px '+F,col='#14202e',ty=y+30;
+   txt(x,String(p*ROWS+j+1),cx[0],ty,f,'#7a8798');txt(x,dstr(r.ts),cx[1],ty,f,col);txt(x,tstr(r.ts),cx[2],ty,f,col);
+   txt(x,String(r.sys),cx[3],ty,'bold 23px '+F,col);txt(x,String(r.dia),cx[4],ty,'bold 23px '+F,col);txt(x,String(r.pul),cx[5],ty,f,col);
+   txt(x,n,cx[6],ty,'bold 21px '+F,cc(n));
+   let nt=r.note||'';if(nt.length>14)nt=nt.slice(0,13)+'…';txt(x,nt,cx[7],ty,'20px '+F,'#5b6b7e');
+  });
+  footer(x,p+2,tp);pages.push(c);
+ }
+ return pages.map(c=>c.toDataURL('image/jpeg',.92));
+}
+function makePDF(jpgs){
+ const enc=new TextEncoder(),parts=[],xref=[];let off=0;
+ const add=d=>{const b=typeof d==='string'?enc.encode(d):d;parts.push(b);off+=b.length};
+ const obj=(id,fn)=>{xref[id]=off;add(id+' 0 obj\n');fn();add('\nendobj\n')};
+ const n=jpgs.length;add('%PDF-1.4\n');
+ obj(1,()=>add('<</Type/Catalog/Pages 2 0 R>>'));
+ obj(2,()=>add('<</Type/Pages/Count '+n+'/Kids['+jpgs.map((_,i)=>(5+3*i)+' 0 R').join(' ')+']>>'));
+ jpgs.forEach((j,i)=>{
+  const bin=Uint8Array.from(atob(j.split(',')[1]),ch=>ch.charCodeAt(0)),cs='q 595 0 0 842 0 0 cm /Im Do Q';
+  obj(3+3*i,()=>{add('<</Type/XObject/Subtype/Image/Width '+PW+'/Height '+PH+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+bin.length+'>>\nstream\n');add(bin);add('\nendstream')});
+  obj(4+3*i,()=>add('<</Length '+cs.length+'>>\nstream\n'+cs+'\nendstream'));
+  obj(5+3*i,()=>add('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents '+(4+3*i)+' 0 R/Resources<</XObject<</Im '+(3+3*i)+' 0 R>>>>>>'));
+ });
+ const xo=off,N=3*n+3;add('xref\n0 '+N+'\n0000000000 65535 f \n');
+ for(let i=1;i<N;i++)add(String(xref[i]).padStart(10,'0')+' 00000 n \n');
+ add('trailer\n<</Size '+N+'/Root 1 0 R>>\nstartxref\n'+xo+'\n%%EOF');
+ return new Blob(parts,{type:'application/pdf'});
+}
+$('bPdf').onclick=()=>{const a=need();if(!a.length)return;const b=$('bPdf');b.textContent='Rapor hazırlanıyor...';
+ setTimeout(()=>{try{dl(makePDF(buildReport(a)),'tansiyon-rapor-'+stamp()+'.pdf')}catch(e){alert('PDF oluşturulamadı: '+e.message)}b.textContent='📄 PDF Rapor indir'},60)};
+
+/* Diğer formatlar */
+const rowArr=r=>[dstr(r.ts),tstr(r.ts),r.sys,r.dia,r.pul,cn(r.sys,r.dia),r.note||''];
+const HD=['Tarih','Saat','Büyük','Küçük','Nabız','Durum','Not'];
+$('bCsv').onclick=()=>{const a=need();if(!a.length)return;
+ const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+ dl(new Blob(['\ufeff'+[HD,...a.map(rowArr)].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'tansiyon-'+stamp()+'.csv')};
+$('bXls').onclick=()=>{const a=need();if(!a.length)return;
+ const t='<html><head><meta charset="utf-8"></head><body><table border="1"><tr>'+HD.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+a.map(r=>'<tr>'+rowArr(r).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</table></body></html>';
+ dl(new Blob(['\ufeff'+t],{type:'application/vnd.ms-excel'}),'tansiyon-'+stamp()+'.xls')};
+$('bTxt').onclick=()=>{const a=need();if(!a.length)return;
+ dl(new Blob(['\ufeffTANSİYON KAYITLARI\r\nÖlçüm: '+a.length+' | Ortalama: '+avg(a,'sys')+'/'+avg(a,'dia')+' mmHg, nabız '+avg(a,'pul')+'\r\n\r\n'+a.map(r=>fmt(r.ts)+'  '+r.sys+'/'+r.dia+'  nabız '+r.pul+'  ('+cn(r.sys,r.dia)+')'+(r.note?'  - '+r.note:'')).join('\r\n')],{type:'text/plain;charset=utf-8'}),'tansiyon-'+stamp()+'.txt')};
+$('bPng').onclick=()=>{const a=need();if(!a.length)return;
+ const c=document.createElement('canvas');c.width=1600;c.height=860;const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,1600,860);txt(x,'Tansiyon ve nabız grafiği  ·  '+dstr(a[0].ts)+' – '+dstr(a[a.length-1].ts),60,70,'bold 36px '+F,NAVY);
+ drawChart(x,40,100,1520,720,a,{bg:null,fg:'#14202e',gr:'#dde5ef'},30);
+ c.toBlob(b=>dl(b,'tansiyon-grafik-'+stamp()+'.png'))};
+$('bJson').onclick=()=>dl(new Blob([JSON.stringify({uygulama:'tansiyon',surum:1,kayitlar:recs},null,1)],{type:'application/json'}),'tansiyon-yedek-'+stamp()+'.json');
+$('bRs').onclick=()=>$('rsFile').click();
+$('rsFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+ rd.onload=()=>{try{const j=JSON.parse(rd.result),arr=Array.isArray(j)?j:j.kayitlar;if(!Array.isArray(arr))throw 0;
+  const ok=arr.filter(r=>r&&r.id&&r.ts&&r.sys&&r.dia&&r.pul);
+  if(confirm(ok.length+' kayıt bulundu. Mevcut kayıtlarla birleştirilsin mi?')){const m=new Map(recs.map(r=>[r.id,r]));ok.forEach(r=>m.set(r.id,r));recs=[...m.values()];save();render();alert('Yedek yüklendi.')}
+ }catch(err){alert('Geçersiz yedek dosyası.')}e.target.value=''};rd.readAsText(f)};
+render();
+</script>
+</body>
+</html>
